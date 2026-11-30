@@ -474,6 +474,41 @@ export function visitLines(v) {
   })
 }
 
+// The director's note: blank line = new paragraph, "- " lines = a list,
+// **bold**, *italic*, and a single line break is kept.
+export function noteBlocks(text) {
+  const inline = (t) =>
+    esc(t)
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>')
+  const out = []
+  for (const chunk of String(text || '').split(/\n\s*\n/)) {
+    const lines = chunk.split('\n').map((l) => l.trim()).filter(Boolean)
+    let para = []
+    const flush = () => {
+      if (para.length) out.push({ type: 'p', html: para.map(inline).join('<br>') })
+      para = []
+    }
+    for (const l of lines) {
+      const m = l.match(/^[-•*]\s+(.*)$/)
+      if (m) {
+        flush()
+        const last = out[out.length - 1]
+        if (last?.type === 'ul' && last.open) last.items.push(inline(m[1]))
+        else out.push({ type: 'ul', items: [inline(m[1])], open: true })
+      } else {
+        const last = out[out.length - 1]
+        if (last?.type === 'ul') last.open = false
+        para.push(l)
+      }
+    }
+    flush()
+    const last = out[out.length - 1]
+    if (last?.type === 'ul') last.open = false
+  }
+  return out
+}
+
 export function emailHtml({ issue, data, note, siteUrl, info }) {
   const site = siteUrl.replace(/\/?$/, '/')
   const num = (v) => (typeof v === 'number' ? v.toLocaleString('en-US') : '—')
@@ -518,9 +553,12 @@ export function emailHtml({ issue, data, note, siteUrl, info }) {
   const noteHtml = note
     ? `<tr><td style="padding:24px 28px;background:#ffedcf">
         <div style="display:inline-block;font-family:Arial,sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#000;font-weight:bold;border-bottom:3px solid #000;padding-bottom:5px;margin-bottom:12px">From the director</div>
-        ${note
-          .split(/\n\s*\n/)
-          .map((p) => `<p style="font-family:Georgia,serif;margin:0 0 12px;font-size:16px;line-height:1.6;color:#111">${esc(p).replace(/\n/g, '<br>')}</p>`)
+        ${noteBlocks(note)
+          .map((b) =>
+            b.type === 'ul'
+              ? `<ul style="font-family:Georgia,serif;margin:0 0 12px;padding-left:22px;font-size:16px;line-height:1.6;color:#111">${b.items.map((it) => `<li style="margin:0 0 4px">${it}</li>`).join('')}</ul>`
+              : `<p style="font-family:Georgia,serif;margin:0 0 12px;font-size:16px;line-height:1.6;color:#111">${b.html}</p>`
+          )
           .join('')}
         <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:6px"><tr>
           <td style="padding-right:12px"><img src="${site}images/history/2026-dalpos.jpg" width="56" height="56" style="width:56px;height:56px;border-radius:28px;display:block;border:3px solid #fff" alt=""></td>

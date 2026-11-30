@@ -69,10 +69,10 @@
       </div>
       <div class="container mx-auto box-border px-4 pb-6">
         <label class="rp-note-field">
-          <span>Note from the director (optional — printed at the top)</span>
+          <span>Note from the director (optional). Blank line = new paragraph · "- " = list item · **bold** · *italic*</span>
           <textarea
             v-model="note"
-            rows="3"
+            rows="10"
             placeholder="A few lines about this issue: what happened, what's next, a thank-you…"
           />
         </label>
@@ -143,6 +143,24 @@
               :alt="data.insect.cover.alt || data.insect.name"
             />
           </div>
+          <!-- PDF only: the cover title under the photo (page 1) -->
+          <div class="rp-cover-band">
+            <p class="rp-insect-kicker">Insect of the month</p>
+            <h2 class="rp-cover-name">{{ data.insect.name }}</h2>
+            <p
+              v-if="data.insect.cover?.alt"
+              class="rp-cover-cap"
+            >
+              {{ data.insect.cover.alt }}
+            </p>
+            <blockquote
+              v-if="data.insect.quote"
+              class="rp-cover-quote"
+            >
+              {{ data.insect.quote }}
+            </blockquote>
+            <p class="rp-cover-more">The story and the fact file are on the next page →</p>
+          </div>
           <div class="rp-insect-text">
             <!-- left: who it is -->
             <div class="rp-insect-side">
@@ -212,13 +230,29 @@
             class="rp-letter"
           >
             <p class="rp-letter-k">From the director</p>
-            <div class="rp-letter-body">
-              <p
-                v-for="(p, i) in noteParas"
+            <div
+              class="rp-letter-body"
+              :class="{ 'has-greeting': noteParas[0]?.type === 'p' && noteParas[0].html.length < 70 }"
+            >
+              <template
+                v-for="(b, i) in noteParas"
                 :key="i"
               >
-                {{ p }}
-              </p>
+                <ul
+                  v-if="b.type === 'ul'"
+                  class="rp-letter-list"
+                >
+                  <li
+                    v-for="(it, j) in b.items"
+                    :key="j"
+                    v-html="it"
+                  />
+                </ul>
+                <p
+                  v-else
+                  v-html="b.html"
+                />
+              </template>
             </div>
             <div class="rp-letter-sign">
               <img
@@ -682,7 +716,7 @@ import { computed, ref, watch } from 'vue'
 import { useHead } from '@unhead/vue'
 import info from './components/museumInfo.js'
 import { fmt } from './components/useEem.js'
-import { emailHtml, issues, listOf, loadIssue, shortText, visitLines } from './components/useReport.js'
+import { emailHtml, issues, noteBlocks, listOf, loadIssue, shortText, visitLines } from './components/useReport.js'
 import MonthlyBars from './components/MonthlyBars.vue'
 import ReportCountyMap from './components/ReportCountyMap.vue'
 
@@ -793,12 +827,7 @@ watch(note, (v) => {
     /* storage blocked */
   }
 })
-const noteParas = computed(() =>
-  note.value
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-)
+const noteParas = computed(() => noteBlocks(note.value))
 
 // First page: the contents of the issue
 const contents = computed(() => {
@@ -998,6 +1027,9 @@ function downloadEmail() {
 }
 
 /* Insect of the month: the front-page feature */
+.rp-cover-band {
+  display: none;
+}
 .rp-insect {
   border-bottom: 1px solid #e5e0d4;
 }
@@ -1010,7 +1042,7 @@ function downloadEmail() {
 .rp-insect-media img {
   display: block;
   width: 100%;
-  max-height: 26rem;
+  max-height: 38rem;
   object-fit: contain;
 }
 .rp-insect-text {
@@ -1439,10 +1471,37 @@ function downloadEmail() {
   line-height: 1.6;
   color: #111;
 }
+.rp-letter-list {
+  margin: 0.6rem 0;
+  padding-left: 1.2rem;
+  list-style: none;
+}
+.rp-letter-list li {
+  position: relative;
+  margin: 0.25rem 0;
+}
+.rp-letter-list li::before {
+  content: '';
+  position: absolute;
+  left: -1rem;
+  top: 0.6em;
+  width: 0.45rem;
+  height: 0.45rem;
+  background: #fdb719;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.rp-letter-body > * + * {
+  margin-top: 0.6rem;
+}
 .rp-letter-body p + p {
   margin-top: 0.75rem;
 }
-.rp-letter-body p:first-child::first-letter {
+/* a short opening line ("Dear friends, …") is a greeting: no drop cap, the letter starts below it */
+.rp-letter-body.has-greeting p:first-child {
+  font-style: italic;
+}
+.rp-letter-body:not(.has-greeting) p:first-child::first-letter {
   float: left;
   margin: 0.08em 0.1em 0 0;
   font-family: 'Open Sans', system-ui, sans-serif;
@@ -1777,12 +1836,48 @@ function downloadEmail() {
   .rp-news {
     break-before: page;
   }
-  /* the contents fill the first page; the rest starts on page 2 */
-  .rp-insect {
-    break-after: page;
-  }
+  /* the specimen photo fills the width of the page */
   .rp-insect-media img {
-    max-height: 2.8in;
+    width: 100%;
+    max-height: 4.8in;
+  }
+  /* page 1: only the masthead and the photo; the name, fact file and story
+     start together on page 2 and stay in one piece */
+  .rp-insect {
+    break-after: auto;
+  }
+  .rp-insect-text {
+    break-before: page;
+    break-inside: avoid;
+  }
+  /* no border or bottom padding after the story: a few pixels over the page
+     edge would otherwise push them onto an empty page of their own */
+  .rp-insect {
+    border-bottom: 0 !important;
+  }
+  .rp-insect-text {
+    padding-bottom: 0 !important;
+  }
+  .rp-insect-body p,
+  .rp-pull {
+    orphans: 3;
+    widows: 3;
+  }
+  .rp-insect-body h2,
+  .rp-insect-body h3,
+  .rp-insect-kicker,
+  .rp-insect-name,
+  .rp-facts-head {
+    break-after: avoid;
+  }
+  .rp-facts-box dl > div,
+  .rp-pull,
+  .rp-card-link {
+    break-inside: avoid;
+  }
+  /* the contents start on a fresh page after the Insect of the month */
+  .rp-insect ~ .rp-open {
+    break-before: page;
   }
   .rp-insect-body,
   .rp-pull {
@@ -1838,43 +1933,132 @@ function downloadEmail() {
   .rp-open.has-note .rp-citem {
     padding: 0.35rem 0;
   }
-  /* news in print: floated cards, two per row (grids and flex split badly across pages) */
+  /* news in print: a list, small square photo on the left, 6-7 stories per page */
   .rp-news {
     display: block;
   }
-  .rp-news::after {
-    content: '';
-    display: block;
-    clear: both;
-  }
   .rp-news > .rp-label {
-    margin-bottom: 0.8rem;
+    margin-bottom: 0.6rem;
   }
   .rp-news .rp-card,
   .rp-news .rp-card-lead {
+    display: grid !important;
+    grid-template-columns: 1.35in minmax(0, 1fr);
+    gap: 0 1rem;
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0.7rem 0;
+    border: 0;
+    border-top: 1px solid #d9d3c4;
+    box-shadow: none;
+    background: transparent;
+    break-inside: avoid;
+  }
+  .rp-news .rp-card:first-of-type {
+    border-top: 3px solid #000;
+  }
+  .rp-news .rp-card-img {
     display: block;
-    float: left;
-    width: calc(50% - 0.6rem);
-    margin: 0 1.2rem 1.2rem 0;
+    min-height: 0;
+    border: 0;
   }
-  .rp-news .rp-card:nth-of-type(odd) {
-    clear: left;
-  }
-  .rp-news .rp-card:nth-of-type(even) {
-    margin-right: 0;
+  .rp-news .rp-card-img img,
+  .rp-news .rp-card-lead .rp-card-img img {
+    width: 1.35in;
+    height: 1.35in;
+    max-height: none;
+    min-height: 0;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
   }
   .rp-news .rp-card-text {
     display: block;
-    padding: 0.7rem 0.8rem 0.8rem;
+    padding: 0;
   }
-  /* in print every story gets the same card */
-  .rp-news .rp-card-lead .rp-card-img img {
-    aspect-ratio: 16 / 9;
-    height: auto;
-    max-height: none;
+  .rp-news .rp-card .rp-meta {
+    margin: 0 0 0.15rem;
+    font-size: 0.62rem;
   }
+  .rp-news .rp-card-title,
   .rp-news .rp-card-lead .rp-card-title {
-    font-size: 1.2rem;
+    font-size: 1.02rem;
+    line-height: 1.25;
+    margin: 0 0 0.25rem;
+    padding: 0;
+    border: 0;
+  }
+  .rp-news .rp-card-excerpt {
+    font-size: 0.8rem;
+    line-height: 1.45;
+    margin: 0 0 0.3rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rp-news .rp-card-link {
+    display: inline;
+    padding: 0;
+    background: none;
+    color: #8c640a;
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+  .rp-news .rp-card-url {
+    display: inline;
+    margin-left: 0.6rem;
+    font-size: 0.68rem;
+  }
+  /* PDF cover: page 1 = masthead, photo and the title band */
+  .rp-cover-band {
+    display: block;
+    padding: 1.1rem 2.4rem 0;
+    border-top: 6px solid #fdb719;
+  }
+  .rp-cover-name {
+    margin: 0.5rem 0 0.3rem;
+    font-size: 2.6rem;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+  }
+  .rp-cover-cap {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #555;
+  }
+  .rp-cover-quote {
+    margin: 0.9rem 0 0;
+    padding: 0.1rem 0 0.1rem 1rem;
+    border-left: 4px solid #fdb719;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .rp-cover-more {
+    margin: 0.9rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8c640a;
+  }
+  /* page 2 starts with the fact file and the story; the title and quote are on the cover */
+  .rp-insect-side > .rp-insect-kicker,
+  .rp-insect-name,
+  .rp-insect-side > .rp-insect-cap,
+  .rp-insect-main > .rp-pull {
+    display: none;
+  }
+  .rp-insect-text {
+    border-top: 0;
+  }
+  .rp-facts-box {
+    margin-top: 0;
   }
   .rp-citem {
     grid-template-columns: 1.4rem 1fr;
