@@ -74,7 +74,7 @@
             :key="(p.name || '') + (p.affiliation || '') + (p.city || '')"
             class="ex-card"
           >
-            <h3>{{ p.name || p.affiliation }}</h3>
+            <h2 class="ex-name">{{ p.name || p.affiliation }}</h2>
             <p class="ex-aff">
               {{ [p.name ? p.affiliation : '', p.department].filter(Boolean).join(' · ') }}
             </p>
@@ -219,6 +219,7 @@ const found = computed(() => {
   padding: 0.3rem 0.7rem;
   border: 1px solid #000;
   background: #fff;
+  color: #111;
   font-size: 0.85rem;
   cursor: pointer;
 }
@@ -253,7 +254,7 @@ const found = computed(() => {
   padding: 0.9rem 1rem;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
 }
-.ex-card h3 {
+.ex-card .ex-name {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 800;

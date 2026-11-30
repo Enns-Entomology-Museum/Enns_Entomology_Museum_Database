@@ -299,3 +299,32 @@
   color: #000 !important;
   text-decoration: underline !important;
 }
+
+/* ---------- Accessibility (WCAG 2.1 AA contrast) ---------- */
+/* numbers on the coloured map dots: dark text with a light halo (≥ 5:1 on every dot colour) */
+.dark .eem-hmap-dot:not(.other) b,
+.dark .eem-ppl-dot:not(.hollow) b {
+  color: #111 !important;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.7) !important;
+}
+/* light mode: the dots are darker, so white numbers with a dark outline */
+html:not(.dark) .eem-hmap-dot:not(.other) b,
+html:not(.dark) .eem-ppl-dot:not(.hollow) b {
+  color: #fff !important;
+  text-shadow:
+    0 0 1px #000,
+    0 0 2px #000,
+    0 0 3px rgba(0, 0, 0, 0.6) !important;
+}
+/* type-specimen red is too dark on the dark background: a lighter red in dark mode */
+.dark .ty-chip.primary:not(.on),
+.dark .ty-stats .is-primary dd,
+.dark .eem-type-kind {
+  color: #ff8a80 !important;
+  border-color: #ff8a80;
+}
+/* counts inside the pink "secondary type" chips stay dark red, in both modes */
+.ty-chip.secondary:not(.on) span {
+  color: #8a1c1c !important;
+  opacity: 0.8;
+}
