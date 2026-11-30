@@ -132,6 +132,19 @@
 .tp-header-nav a:hover {
   color: var(--eem-gold) !important;
 }
+/* menus with an arrow (Collection, Missouri, …) and the header icons
+   (light/dark, LinkedIn, GitHub) turn gold too */
+.tp-header button:hover,
+.tp-header button:focus-visible,
+.tp-header button[aria-expanded='true'],
+.tp-header .eem-hdr-icon:hover,
+.tp-header .eem-hdr-icon:focus-visible {
+  color: var(--eem-gold) !important;
+}
+.tp-header button,
+.tp-header .eem-hdr-icon {
+  transition: color 0.15s ease;
+}
 
 /* ---------- Shared EEM blocks ---------- */
 .eem {

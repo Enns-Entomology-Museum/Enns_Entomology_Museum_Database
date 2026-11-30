@@ -71,6 +71,16 @@
             class="eem-btn eem-btn-gold mt-6 w-full justify-center"
             >Email the museum</a
           >
+          <a
+            v-if="info.linkedin"
+            :href="info.linkedin"
+            target="_blank"
+            rel="noopener"
+            class="mt-3 flex items-center justify-center gap-2 text-sm font-bold !text-white hover:!text-[color:var(--eem-gold)]"
+          >
+            <LinkedInIcon class="h-4 w-4" />
+            Follow us on LinkedIn
+          </a>
           <p
             v-else
             class="mt-6 text-xs text-white/50"
@@ -132,6 +142,7 @@
 </template>
 
 <script setup>
+import LinkedInIcon from './components/LinkedInIcon.vue'
 import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
 import EemPageHead from './components/EemPageHead.vue'

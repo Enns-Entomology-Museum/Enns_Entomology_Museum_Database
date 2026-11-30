@@ -23,6 +23,8 @@ export default {
   mapUrl: 'https://www.openstreetmap.org/search?query=Agriculture%20Building%2C%20University%20of%20Missouri%2C%20Columbia',
   // Contact email (footer, Visit and About pages). The museum has no general address.
   email: 'davide.dalpos@missouri.edu',
+  // The museum's LinkedIn page (header, footer, Visit page and newsletter). Empty = hidden.
+  linkedin: 'https://www.linkedin.com/company/enns-entomology-museum/',
   // The museum has no phone line; leave empty and the footer simply omits it.
   phone: '',
   // e.g. 'Monday–Friday, 9 am – 4 pm, by appointment'

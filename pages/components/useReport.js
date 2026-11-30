@@ -766,7 +766,8 @@ export function emailHtml({ issue, data, note, siteUrl, info }) {
   ${stories || '<tr><td style="padding:20px 28px;font-family:Arial,sans-serif;color:#666">No news posts in this period.</td></tr>'}
   <tr><td style="background:#000;padding:22px 28px;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#ccc">
     <a href="${site}" style="color:#fdb719;font-weight:bold">Visit the museum online</a> ·
-    <a href="${site}#/donate" style="color:#fdb719">Become a Friend of the Museum</a><br>
+    <a href="${site}#/donate" style="color:#fdb719">Become a Friend of the Museum</a>${info.linkedin ? ` ·
+    <a href="${esc(info.linkedin)}" style="color:#fdb719">Follow us on LinkedIn</a>` : ''}<br>
     ${esc(info.fullName)}, ${esc(info.college)}, ${esc(info.university)} · ${esc(info.city)}
     ${info.email || info.director.email ? `<br><a href="mailto:${esc(info.email || info.director.email)}" style="color:#ccc">${esc(info.email || info.director.email)}</a>` : ''}
   </td></tr>

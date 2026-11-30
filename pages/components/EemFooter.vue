@@ -65,6 +65,17 @@
               Phone: <a :href="`tel:${info.phone.replace(/[^0-9+]/g, '')}`" class="eem-footer-ul">{{ info.phone }}</a>
             </p>
           </address>
+          <a
+            v-if="info.linkedin"
+            :href="info.linkedin"
+            target="_blank"
+            rel="noopener"
+            class="eem-footer-social mt-4"
+            aria-label="The Enns Entomology Museum on LinkedIn"
+          >
+            <LinkedInIcon class="h-5 w-5" />
+            <span>Follow us on LinkedIn</span>
+          </a>
         </div>
 
         <nav
@@ -264,6 +275,7 @@
 </template>
 
 <script setup>
+import LinkedInIcon from './LinkedInIcon.vue'
 import info from './museumInfo.js'
 const { base_url } = __APP_ENV__
 const mark = `${base_url || '/'}images/eem-logo-rev-vert.png`.replace('//', '/')
@@ -324,6 +336,20 @@ const contactEmail = info.email || info.director?.email || ''
 }
 /* Only white or gold text on black is an approved Mizzou combination */
 .eem-footer-muted,
+.eem-footer-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #fff !important;
+}
+.eem-footer-social svg {
+  color: #fdb719;
+}
+.eem-footer-social:hover span {
+  text-decoration: underline;
+}
 .eem-footer-contact {
   color: #fff;
 }

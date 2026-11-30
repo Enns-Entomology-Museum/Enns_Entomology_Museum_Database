@@ -51,11 +51,11 @@
         <div class="eem-card p-6">
           <p class="eem-kicker">People</p>
           <div class="mt-4 flex items-center gap-4">
-            <span
-              class="eem-avatar"
-              aria-hidden="true"
-              >{{ initials(info.director.name) }}</span
-            >
+            <img
+              :src="img('2026-dalpos.jpg')"
+              :alt="`Portrait of ${info.director.name}`"
+              class="h-20 w-20 flex-none rounded-full object-cover border-4 border-[color:var(--eem-gold)]"
+            />
             <div>
               <p class="font-bold">{{ info.director.name }}</p>
               <p class="text-sm eem-muted">{{ info.director.role }}</p>
@@ -75,6 +75,13 @@
               class="eem-link"
               >Contact &amp; visits →</RouterLink
             >
+            <a
+              v-if="info.linkedin"
+              :href="info.linkedin"
+              target="_blank"
+              rel="noopener"
+              class="eem-link inline-flex items-center gap-1.5"
+            ><LinkedInIcon class="h-3.5 w-3.5" />LinkedIn →</a>
           </div>
         </div>
       </aside>
@@ -291,6 +298,7 @@
 </template>
 
 <script setup>
+import LinkedInIcon from './components/LinkedInIcon.vue'
 import { computed, ref } from 'vue'
 import { useHead } from '@unhead/vue'
 import EemMap from './components/EemMap.vue'

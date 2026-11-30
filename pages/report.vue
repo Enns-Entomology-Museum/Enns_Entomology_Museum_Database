@@ -704,6 +704,13 @@
             <p>{{ info.college }}</p>
             <p>{{ info.university }} · {{ info.city }}</p>
             <p v-if="info.email || info.director.email">{{ info.email || info.director.email }}</p>
+            <p
+              v-if="info.linkedin"
+              class="rp-back-in"
+            >
+              <LinkedInIcon class="rp-back-in-icon" />
+              <a :href="info.linkedin">linkedin.com/company/enns-entomology-museum</a>
+            </p>
           </div>
         </footer>
       </template>
@@ -715,6 +722,7 @@
 import { computed, ref, watch } from 'vue'
 import { useHead } from '@unhead/vue'
 import info from './components/museumInfo.js'
+import LinkedInIcon from './components/LinkedInIcon.vue'
 import { fmt } from './components/useEem.js'
 import { emailHtml, issues, noteBlocks, listOf, loadIssue, shortText, visitLines } from './components/useReport.js'
 import MonthlyBars from './components/MonthlyBars.vue'
@@ -1710,6 +1718,21 @@ function downloadEmail() {
   color: rgba(255, 255, 255, 0.75);
   font-size: 0.82rem;
   line-height: 1.55;
+}
+.rp-back-in {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+.rp-back-in a {
+  color: inherit;
+}
+.rp-back-in-icon {
+  width: 1rem;
+  height: 1rem;
+  color: #fdb719;
+  flex: none;
 }
 .rp-back-title {
   font-family: 'Open Sans', system-ui, sans-serif;

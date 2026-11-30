@@ -21,7 +21,7 @@
 </template>
 
 <script setup>
-import LayoutHeader from '@/components/Layout/LayoutHeader.vue'
+import LayoutHeader from './EemHeader.vue'
 import LayoutOutlet from '@/components/Layout/LayoutOutlet.vue'
 import EemFooter from '~/pages/components/EemFooter.vue'
 </script>
