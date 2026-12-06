@@ -107,6 +107,46 @@
         </p>
 
         <template v-else>
+          <div class="mt-8 eem-ppl-search">
+            <label class="eem-ppl-search-box">
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="10.5"
+                  cy="10.5"
+                  r="6.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                />
+                <path
+                  d="M15.5 15.5 21 21"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <input
+                v-model="q"
+                type="search"
+                placeholder="Search people by name, institution, insect group or place"
+                aria-label="Search people"
+              />
+            </label>
+            <span class="eem-ppl-search-count">{{
+              q.trim() ? `${shown} of ${data.people.length} people` : `${data.people.length} people`
+            }}</span>
+          </div>
+          <p
+            v-if="q.trim() && !shown"
+            class="mt-8 eem-muted"
+          >
+            No one matches “{{ q.trim() }}”.
+          </p>
           <div
             v-for="g in groups"
             :key="g.key"
@@ -121,7 +161,16 @@
                 :key="p.name"
                 class="eem-card eem-person"
               >
+                <img
+                  v-if="p.photo && !brokenPhotos.has(p.photo)"
+                  :src="photoUrl(p.photo)"
+                  :alt="p.name"
+                  class="eem-photo"
+                  loading="lazy"
+                  @error="brokenPhotos.add(p.photo)"
+                />
                 <span
+                  v-else
                   class="eem-initials"
                   aria-hidden="true"
                   >{{ initials(p.name) }}</span
@@ -268,7 +317,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useHead } from '@unhead/vue'
 import EemPageHead from './components/EemPageHead.vue'
 import EemPeopleMap from './components/EemPeopleMap.vue'
@@ -358,7 +407,10 @@ const GROUPS = [
 function groupOf(p) {
   if (p.deceased) return 'memoriam'
   if (p.historical) return 'former'
-  if (p.staff || /technician|curator|collection manager/i.test(p.title || '')) return 'team'
+  // Museum team = people who chose "Museum staff" as their relationship with the Enns Museum
+  // (the same rule as the network site). A title alone (e.g. a curator at another museum)
+  // does not make someone part of the team.
+  if (p.staff || p.role === 'Museum staff') return 'team'
   if (/research associate|collaborator/i.test(p.role || '')) return 'collab'
   // Students now; trained at the museum but now postdocs, faculty, etc. are former students
   if (/former student/i.test(p.role || '')) return 'alumni'
@@ -368,10 +420,57 @@ function groupOf(p) {
   return 'collab'
 }
 
+// Alphabetical by last name inside each section. Particles stay with the
+// surname ("Dal Pos" sorts under D); "Robert W. Sites" sorts under S.
+const PARTICLES = new Set(['da', 'dal', 'dalla', 'de', 'del', 'della', 'der', 'di', 'do', 'dos', 'du', 'la', 'le', 'van', 'von'])
+function lastName(name = '') {
+  const w = String(name || '').split(/\s+/).filter((x) => x && x !== '.')
+  if (w.length < 2) return w[0] || ''
+  let i = w.length - 1
+  while (i > 1 && PARTICLES.has(w[i - 1].toLowerCase())) i--
+  return w.slice(i).join(' ')
+}
+const byLastName = (a, b) =>
+  lastName(a.name).localeCompare(lastName(b.name), undefined, { sensitivity: 'base' }) ||
+  String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' })
+
+// Search: every word must appear somewhere in the person's card (accents and case ignored)
+const q = ref('')
+const fold = (v) =>
+  String(v ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+const haystack = (p) =>
+  fold(
+    [
+      p.name,
+      p.title,
+      p.formerRole,
+      p.careerStage,
+      p.role,
+      p.affiliation,
+      p.department,
+      p.city,
+      /^\d+$/.test(p.country || '') ? '' : p.country,
+      p.note,
+      p.families,
+      ...(p.taxa || []),
+      GROUPS.find((g) => g.key === groupOf(p))?.label
+    ].join(' ')
+  )
+const matches = (p) => {
+  const words = fold(q.value).split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const h = haystack(p)
+  return words.every((w) => h.includes(w))
+}
+const shown = computed(() => data.value.people.filter(matches).length)
+
 const groups = computed(() =>
   GROUPS.map((g) => ({
     ...g,
-    people: data.value.people.filter((p) => groupOf(p) === g.key).sort((a, b) => (a.staff === b.staff ? 0 : a.staff ? -1 : 1))
+    people: data.value.people.filter((p) => groupOf(p) === g.key && matches(p)).sort(byLastName)
   })).filter((g) => g.people.length)
 )
 
@@ -431,6 +530,11 @@ const muDepts = computed(() => {
     .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
 })
 
+// Photos live on the network site (public/people/ in the museum-network repo);
+// the public list gives their path, e.g. /people/luc-leblanc.jpg
+const brokenPhotos = reactive(new Set())
+const photoUrl = (path) => (/^https?:\/\//.test(path) ? path : `${NETWORK}${path}`)
+
 function initials(n = '') {
   return n
     .split(/\s+/)
@@ -485,6 +589,65 @@ function initials(n = '') {
   color: var(--eem-gold);
   font-family: 'Open Sans', system-ui, sans-serif;
   font-weight: 800;
+}
+.eem-ppl-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+.eem-ppl-search-box {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1 1 22rem;
+  max-width: 40rem;
+  padding: 0 1.1rem;
+  background: var(--eem-card, #fff);
+  border: 1px solid var(--eem-rule, #d6d0c4);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  cursor: text;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.eem-ppl-search-box:hover {
+  border-color: var(--eem-muted, #999);
+}
+.eem-ppl-search-box:focus-within {
+  border-color: var(--eem-gold-deep, var(--eem-gold));
+  box-shadow: 0 0 0 3px rgb(212 167 44 / 0.22);
+}
+.eem-ppl-search-box svg {
+  flex-shrink: 0;
+  color: var(--eem-muted, #777);
+}
+.eem-ppl-search-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--eem-ink, #000);
+  font-size: 1rem;
+}
+.eem-ppl-search-box input::placeholder {
+  color: var(--eem-muted, #777);
+}
+.eem-ppl-search-count {
+  font-size: 0.85rem;
+  color: var(--eem-muted, #777);
+}
+.eem-photo {
+  flex-shrink: 0;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--eem-paper);
+  border: 2px solid var(--eem-gold);
 }
 .eem-taxon {
   font-size: 0.7rem;
