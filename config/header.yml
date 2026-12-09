@@ -16,6 +16,8 @@ header_links:
         link: /tree
       - label: Collectors
         link: /collectors
+      - label: Collecting sites
+        link: /sites
       - label: Research using the collection
         link: /research
       - label: Library
