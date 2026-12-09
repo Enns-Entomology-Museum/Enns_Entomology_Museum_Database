@@ -31,32 +31,93 @@
         <p class="eem-kicker">By group</p>
         <h2 class="eem-display text-2xl mt-2">Titles per taxonomic group</h2>
         <p class="text-sm eem-muted mt-1">
-          Nested by classification — a group's number includes the titles of the groups inside it. Click a group to
-          list its titles.
+          Pick an order to see its families; pick a family to list its titles. A group's number includes the titles of
+          the groups inside it.
         </p>
-        <ul
+        <input
           v-if="tree.length"
-          class="eem-lib-tree mt-5"
+          v-model="groupQ"
+          type="search"
+          class="eem-lib-search eem-lib-groupfind mt-4"
+          placeholder="Find a group, e.g. Carabidae"
+          aria-label="Find a taxonomic group"
+        />
+
+        <!-- Search: matching groups at any level -->
+        <div
+          v-if="groupQ.trim()"
+          class="eem-lib-chips mt-4"
         >
-          <li
-            v-for="g in flatTree"
+          <button
+            v-for="g in foundGroups"
             :key="g.name"
-            :style="{ '--depth': g.depth }"
-            :class="{ child: g.depth > 0 }"
+            type="button"
+            class="eem-lib-gchip"
+            :class="{ on: group === g.name }"
+            @click="pickGroup(g.name)"
           >
+            {{ g.name }} <span>{{ g.n }}</span>
+          </button>
+          <p
+            v-if="!foundGroups.length"
+            class="eem-muted text-sm"
+          >
+            No group matches “{{ groupQ.trim() }}”.
+          </p>
+        </div>
+
+        <template v-else-if="tree.length">
+          <!-- Orders as tiles, under Insects / Other arthropods -->
+          <div
+            v-for="cl in classes"
+            :key="cl.label"
+            class="mt-4"
+          >
+            <p class="eem-lib-class">
+              {{ cl.label }} <span>· {{ cl.orders.length }} {{ cl.orders.length === 1 ? 'group' : 'groups' }} · {{ cl.n }} titles</span>
+            </p>
+          <div class="eem-lib-tiles mt-2">
             <button
+              v-for="o in cl.orders"
+              :key="o.name"
               type="button"
-              class="eem-lib-row"
-              :class="{ on: group === g.name }"
-              :aria-pressed="group === g.name"
-              @click="group = group === g.name ? '' : g.name"
+              class="eem-lib-tile"
+              :class="{ on: openOrder === o.name }"
+              :aria-pressed="openOrder === o.name"
+              @click="pickOrder(o.name)"
             >
-              <span class="eem-lib-name">{{ g.name }}</span>
-              <span class="eem-lib-bar"><span :style="{ width: (g.n / groupMax) * 100 + '%' }" /></span>
-              <span class="eem-lib-n">{{ g.n }}</span>
+              <span class="eem-lib-tile-name">{{ o.name }}</span>
+              <span class="eem-lib-tile-n">{{ o.n }}</span>
+              <span class="eem-lib-tile-sub">{{ o.children.length ? `${o.children.length} ${o.children.length === 1 ? 'group' : 'groups'}` : 'titles' }}</span>
+              <span class="eem-lib-tile-bar"><span :style="{ width: (o.n / groupMax) * 100 + '%' }" /></span>
             </button>
-          </li>
-        </ul>
+          </div>
+          </div>
+
+          <!-- Families of the chosen order, then the groups inside a chosen family -->
+          <div
+            v-for="lvl in openLevels"
+            :key="lvl.name"
+            class="eem-lib-level mt-4"
+          >
+            <p class="eem-lib-level-h">
+              {{ lvl.name }} <span>· {{ lvl.children.length }} {{ lvl.children.length === 1 ? 'group' : 'groups' }}</span>
+            </p>
+            <div class="eem-lib-chips">
+              <button
+                v-for="c in lvl.children"
+                :key="c.name"
+                type="button"
+                class="eem-lib-gchip"
+                :class="{ on: group === c.name, path: openPath.includes(c.name) && group !== c.name }"
+                :aria-pressed="group === c.name"
+                @click="pickGroup(c.name)"
+              >
+                {{ c.name }} <span>{{ c.n }}</span><i v-if="c.children.length"> ▸</i>
+              </button>
+            </div>
+          </div>
+        </template>
         <p
           v-else-if="loaded"
           class="mt-4 eem-muted text-sm"
@@ -424,33 +485,96 @@ function titlesUnder(name, kids) {
   return ids
 }
 
-const tree = computed(() => {
-  const names = groups.value.map((g) => g.name)
+// Systematic order of the higher groups (non-insects first, then the insect orders
+// following the phylogeny of Misof et al. 2014). Groups not listed here (families,
+// genera) keep alphabetical order after them.
+const SYSTEMATIC = [
+  'Arachnida', 'Araneae', 'Areneae', 'Opiliones', 'Pseudoscorpiones', 'Scorpiones', 'Acari', 'Ixodida',
+  'Myriapoda', 'Chilopoda', 'Diplopoda', 'Crustacea', 'Isopoda',
+  'Hexapoda', 'Collembola', 'Protura', 'Diplura', 'Insecta',
+  'Archaeognatha', 'Zygentoma', 'Ephemeroptera', 'Odonata',
+  'Plecoptera', 'Dermaptera', 'Orthoptera', 'Zoraptera', 'Embioptera', 'Phasmida', 'Phasmatodea',
+  'Grylloblattodea', 'Mantophasmatodea', 'Mantodea', 'Blattodea', 'Isoptera',
+  'Psocodea', 'Psocoptera', 'Phthiraptera', 'Thysanoptera', 'Hemiptera',
+  'Hymenoptera', 'Raphidioptera', 'Megaloptera', 'Neuroptera', 'Coleoptera', 'Strepsiptera',
+  'Mecoptera', 'Siphonaptera', 'Diptera', 'Trichoptera', 'Lepidoptera'
+]
+const rankOf = (name) => {
+  const i = SYSTEMATIC.indexOf(name)
+  return i < 0 ? Infinity : i
+}
+const bySystem = (a, b) => rankOf(a.name) - rankOf(b.name) || a.name.localeCompare(b.name)
+// Tiles are grouped: insect orders, then the other arthropods (arachnids,
+// myriapods, crustaceans, springtails and other non-insect hexapods)
+const INSECT_FROM = SYSTEMATIC.indexOf('Insecta')
+const isInsect = (name) => rankOf(name) >= INSECT_FROM && rankOf(name) !== Infinity
+const classes = computed(() => {
+  const all = tree.value
+  const titles = (list) => new Set(list.flatMap((o) => [...titlesUnder(o.name, kidsMap.value)])).size
+  const out = [
+    { label: 'Insects', orders: all.filter((o) => isInsect(o.name)) },
+    { label: 'Other arthropods', orders: all.filter((o) => !isInsect(o.name)) }
+  ].filter((c) => c.orders.length)
+  return out.map((c) => ({ ...c, n: titles(c.orders) }))
+})
+// Tiles and chips: most titles first (systematic order breaks ties)
+const byTitles = (a, b) => b.n - a.n || bySystem(a, b)
+
+const kidsMap = computed(() => {
   const kids = new Map()
-  names.forEach((n) => {
-    const p = parents.value.get(n) || null
+  groups.value.forEach((g) => {
+    const p = parents.value.get(g.name) || null
     if (!kids.has(p)) kids.set(p, [])
-    kids.get(p).push(n)
+    kids.get(p).push(g.name)
   })
+  return kids
+})
+const tree = computed(() => {
+  const kids = kidsMap.value
   const build = (n) => ({
     name: n,
     n: titlesUnder(n, kids).size,
-    children: (kids.get(n) || []).map(build).sort((a, b) => a.name.localeCompare(b.name))
+    children: (kids.get(n) || []).map(build).sort(byTitles)
   })
-  return (kids.get(null) || []).map(build).sort((a, b) => a.name.localeCompare(b.name))
+  return (kids.get(null) || []).map(build).sort(byTitles)
 })
 
-const flatTree = computed(() => {
-  const out = []
-  const walk = (node, depth) => {
-    out.push({ name: node.name, n: node.n, depth })
-    node.children.forEach((c) => walk(c, depth + 1))
+// Orders are tiles; choosing one shows its groups as chips, and choosing a group
+// that has groups inside shows those too. "Find a group" searches every level.
+const groupQ = ref('')
+const nodeIndex = computed(() => {
+  const m = new Map()
+  const walk = (n, path) => {
+    m.set(n.name, { node: n, path: [...path, n.name] })
+    n.children.forEach((c) => walk(c, [...path, n.name]))
   }
-  tree.value.forEach((r) => walk(r, 0))
-  return out
+  tree.value.forEach((r) => walk(r, []))
+  return m
+})
+// the chosen group and the groups above it, e.g. ['Coleoptera', 'Carabidae']
+const openPath = computed(() => nodeIndex.value.get(group.value)?.path || [])
+const openOrder = computed(() => openPath.value[0] || '')
+const openLevels = computed(() =>
+  openPath.value.map((n) => nodeIndex.value.get(n)?.node).filter((n) => n && n.children.length)
+)
+function pickOrder(name) {
+  group.value = openOrder.value === name && group.value === name ? '' : name
+}
+function pickGroup(name) {
+  // clicking the chosen group again goes back up one level
+  group.value = group.value === name ? openPath.value[openPath.value.length - 2] || '' : name
+}
+const foundGroups = computed(() => {
+  const term = groupQ.value.trim().toLowerCase()
+  if (!term) return []
+  return [...nodeIndex.value.values()]
+    .map((v) => v.node)
+    .filter((n) => n.name.toLowerCase().includes(term))
+    .sort((x, y) => y.n - x.n)
+    .slice(0, 30)
 })
 
-const groupMax = computed(() => Math.max(1, ...flatTree.value.map((g) => g.n)))
+const groupMax = computed(() => Math.max(1, ...tree.value.map((g) => g.n)))
 const groupIds = computed(() => {
   if (!group.value) return null
   const kids = new Map()
@@ -561,8 +685,171 @@ const shown = computed(() => {
 }
 .eem-lib-tree li {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
   padding-left: calc(var(--depth, 0) * 1.4rem);
   margin-top: 0.25rem;
+}
+.eem-lib-class {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--eem-ink);
+}
+.eem-lib-class span {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--eem-muted, #666);
+}
+.eem-lib-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+}
+.eem-lib-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.7rem 0.8rem 0.6rem;
+  border: 1px solid var(--eem-rule);
+  border-radius: 6px;
+  background: var(--eem-card, #fff);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.eem-lib-tile:hover {
+  border-color: var(--eem-ink);
+}
+.eem-lib-tile.on {
+  background: var(--eem-ink);
+  border-color: var(--eem-ink);
+  color: #fff;
+}
+.eem-lib-tile-name {
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+.eem-lib-tile-n {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.eem-lib-tile-sub {
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+.eem-lib-tile-bar {
+  width: 100%;
+  height: 3px;
+  margin-top: 0.4rem;
+  border-radius: 2px;
+  background: var(--eem-rule);
+}
+.eem-lib-tile-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--eem-gold);
+}
+.eem-lib-level {
+  padding-left: 0.8rem;
+  border-left: 3px solid var(--eem-gold);
+}
+.eem-lib-level-h {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.4rem;
+}
+.eem-lib-level-h span {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--eem-muted, #666);
+}
+.eem-lib-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.eem-lib-gchip {
+  font-size: 0.8rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--eem-rule);
+  border-radius: 999px;
+  background: var(--eem-card, #fff);
+}
+.eem-lib-gchip span {
+  color: var(--eem-muted, #666);
+  font-variant-numeric: tabular-nums;
+}
+.eem-lib-gchip i {
+  font-style: normal;
+  font-size: 0.7rem;
+}
+.eem-lib-gchip:hover {
+  border-color: var(--eem-ink);
+}
+.eem-lib-gchip.path {
+  border-color: var(--eem-gold);
+}
+.eem-lib-gchip.on {
+  background: var(--eem-ink);
+  border-color: var(--eem-ink);
+  color: #fff;
+}
+.eem-lib-gchip.on span {
+  color: inherit;
+  opacity: 0.8;
+}
+.eem-lib-caret,
+.eem-lib-caret-gap {
+  flex-shrink: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.eem-lib-caret {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  color: var(--eem-ink);
+  transition: transform 0.15s;
+}
+.eem-lib-caret:hover {
+  background: var(--eem-paper-2);
+}
+.eem-lib-caret.open {
+  transform: rotate(90deg);
+}
+.eem-lib-kids {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--eem-muted, #666);
+}
+.eem-lib-groupfind {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+}
+.eem-lib-toggle {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--eem-rule);
+  border-radius: 999px;
+}
+.eem-lib-toggle:hover {
+  border-color: var(--eem-ink);
 }
 .eem-lib-tree li.child::before {
   content: '';
@@ -782,11 +1069,47 @@ const shown = computed(() => {
 }
 .eem-lib-search {
   min-width: 14rem;
-  border: 2px solid var(--eem-ink);
-  border-radius: 2px;
-  padding: 0.5rem 0.75rem;
-  background: var(--eem-card);
+  border: 1px solid var(--eem-rule, #ddd6c8);
+  border-radius: 999px;
+  padding: 0.6rem 1rem;
+  background-color: var(--eem-card, #fff);
   color: var(--eem-ink);
+  font-size: 0.95rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.eem-lib-search:hover {
+  border-color: var(--eem-muted, #999);
+}
+.eem-lib-search:focus {
+  border-color: var(--eem-gold-deep, var(--eem-gold));
+  box-shadow: 0 0 0 3px rgb(241 184 20 / 0.25);
+}
+.eem-lib-search::placeholder {
+  color: var(--eem-muted, #888);
+}
+/* search boxes: magnifying glass on the left */
+input.eem-lib-search[type='search'] {
+  flex: 1 1 22rem;
+  min-width: min(22rem, 100%);
+  padding-left: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 0.9rem center;
+  background-size: 1rem;
+}
+/* drop-downs: same pill, with a soft arrow */
+select.eem-lib-search {
+  appearance: none;
+  padding-right: 2.2rem;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 0.9rem;
 }
 .eem-lib-item {
   display: flex;
