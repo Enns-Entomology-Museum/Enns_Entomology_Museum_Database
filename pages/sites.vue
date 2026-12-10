@@ -122,14 +122,25 @@
           </template>
           <template v-else>Loading sites…</template>
         </h2>
-        <button
+        <span
           v-if="filtered.length"
-          type="button"
-          class="eem-st-csv ml-auto"
-          @click="downloadCsv"
+          class="ml-auto flex flex-wrap gap-2"
         >
-          Download (CSV)
-        </button>
+          <button
+            type="button"
+            class="eem-st-csv"
+            @click="downloadCsv"
+          >
+            Download sites (CSV)
+          </button>
+          <button
+            type="button"
+            class="eem-st-csv"
+            @click="downloadSpecies(filtered, 'enns-collecting-sites-species.csv')"
+          >
+            Download species (CSV)
+          </button>
+        </span>
       </div>
 
       <p
@@ -343,7 +354,25 @@
 
         <div class="mt-5">
           <template v-if="speciesOf(site).length">
-            <h3 class="eem-st-h3">Species from this site</h3>
+            <div class="eem-st-h3row">
+              <h3 class="eem-st-h3">Species from this site</h3>
+              <span class="flex gap-1">
+                <button
+                  type="button"
+                  class="eem-st-mini"
+                  @click="copy(speciesOf(site).map((x) => x.name).join('\n'), 'Species list')"
+                >
+                  Copy list
+                </button>
+                <button
+                  type="button"
+                  class="eem-st-mini"
+                  @click="downloadSpecies([site], `enns-site-${site.code.replace(/[^\w-]+/g, '_')}-species.csv`)"
+                >
+                  Download CSV
+                </button>
+              </span>
+            </div>
             <ul class="eem-st-species mb-5">
               <li
                 v-for="sp in speciesOf(site)"
@@ -836,6 +865,32 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   document.body.style.overflow = ''
 })
+
+// Species across the given sites: one row per species, with specimen count,
+// the sites (L-numbers) and countries where it was collected, and its taxon page
+function downloadSpecies(list, name) {
+  const m = new Map()
+  list.forEach((s) =>
+    s.specimens.forEach((x) => {
+      const e = m.get(x.name) || { name: x.name, order: x.order, family: x.family, otu: x.otu, n: 0, sites: new Set(), countries: new Set() }
+      e.n++
+      e.sites.add(s.code)
+      if (s.country) e.countries.add(s.country)
+      if (!e.otu && x.otu) e.otu = x.otu
+      m.set(x.name, e)
+    })
+  )
+  const base = typeof window === 'undefined' ? '' : `${window.location.origin}${window.location.pathname}#/otus/`
+  const cols = ['scientificName', 'order', 'family', 'specimens', 'sites', 'countries', 'taxonPage']
+  const rows = [...m.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((e) =>
+      [e.name, e.order, e.family, e.n, [...e.sites].join('; '), [...e.countries].sort().join('; '), e.otu ? `${base}${e.otu}/overview` : '']
+        .map(esc)
+        .join(',')
+    )
+  save(name, [cols.join(','), ...rows].join('\n'), 'text/csv')
+}
 
 function downloadCsv() {
   const cols = ['site', 'country', 'stateProvince', 'locality', 'decimalLatitude', 'decimalLongitude', 'elevation_m', 'date', 'habitat', 'collectors', 'specimens', 'photos']
