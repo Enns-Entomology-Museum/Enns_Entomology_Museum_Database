@@ -1,12 +1,18 @@
 <template>
   <div class="eem min-h-screen">
     <EemPageHead
-      kicker="Where the specimens come from"
+      kicker="Locality Image Database"
       title="Collecting sites"
-      lede="Numbered field localities from the museum's expeditions, mostly Bob Sites' aquatic-insect sites (L-numbers) worldwide, with photographs of the site, its habitat and the specimens collected there."
+      lede="Numbered field localities from the museum's expeditions, mostly the aquatic-insect sites (L-numbers) of Robert W. Sites, former director of the museum, with photographs of each site, its habitat and the specimens collected there."
     />
 
     <section class="container mx-auto box-border px-4 py-12">
+      <p class="eem-st-lid">
+        <b>Looking for the Locality Image Database?</b> The site photographs cited in Robert W. Sites' papers as the
+        Locality Image Database of the Enns Entomology Museum are now on this page. Sites keep their L-numbers, so a
+        number from a paper (for example L-2067) leads straight to its photos: type it in the search box below.
+      </p>
+
       <!-- Filters -->
       <div class="flex flex-wrap items-center gap-2">
         <input
@@ -336,6 +342,30 @@
         </div>
 
         <div class="mt-5">
+          <template v-if="speciesOf(site).length">
+            <h3 class="eem-st-h3">Species from this site</h3>
+            <ul class="eem-st-species mb-5">
+              <li
+                v-for="sp in speciesOf(site)"
+                :key="sp.name"
+              >
+                <RouterLink
+                  v-if="sp.otu"
+                  :to="{ name: 'otus-id-overview', params: { id: sp.otu } }"
+                  class="eem-st-sp"
+                  @click="leaveSite"
+                >
+                  <i>{{ sp.name }}</i>
+                  <span>{{ sp.n }}</span>
+                </RouterLink>
+                <span
+                  v-else
+                  class="eem-st-sp"
+                  ><i>{{ sp.name }}</i> <span>{{ sp.n }}</span></span
+                >
+              </li>
+            </ul>
+          </template>
           <div class="eem-st-h3row">
             <h3 class="eem-st-h3">Specimens from this site</h3>
             <button
@@ -359,7 +389,7 @@
                 v-if="sp.cat"
                 :to="{ path: '/specimen', query: { cat: sp.cat } }"
                 class="eem-link"
-                @click="closeSite"
+                @click="leaveSite"
                 >{{ sp.cat }}</RouterLink
               >
               <i>{{ sp.name }}</i>
@@ -522,7 +552,7 @@ async function load() {
       const cos = await getAll('/collection_objects', {
         'collecting_event_id[]': ids.slice(i, i + 60),
         per: 5000,
-        'extend[]': ['dwc_fields']
+        'extend[]': ['dwc_fields', 'taxon_determinations']
       }).catch(() => [])
       cos.forEach((co) => {
         const d = co.dwc || {}
@@ -530,6 +560,7 @@ async function load() {
         arr.push({
           cat: d.catalogNumber || '',
           name: d.scientificName || [d.genus, d.specificEpithet].filter(Boolean).join(' ') || d.family || d.order || 'Unidentified',
+          otu: d.otu_id || co.taxon_determinations?.[0]?.otu_id || null,
           order: d.order || '',
           family: d.family || '',
           type: String(d.typeStatus || '').split(/\s+of\s+/)[0],
@@ -758,6 +789,25 @@ function openSite(id) {
   openId.value = id
   if (route.query.site !== s.code) router.replace({ query: { ...route.query, site: s.code } })
 }
+// Species (one line per name) with the number of specimens, for the site window
+function speciesOf(s) {
+  const m = new Map()
+  s.specimens.forEach((x) => {
+    const e = m.get(x.name) || { name: x.name, otu: x.otu, n: 0 }
+    e.n++
+    if (!e.otu && x.otu) e.otu = x.otu
+    m.set(x.name, e)
+  })
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// Following a link out of the site window: close it without touching the URL,
+// so the router can go to the new page (closeSite would replace the route).
+function leaveSite() {
+  openId.value = null
+  if (typeof document !== 'undefined') document.body.style.overflow = ''
+}
+
 function closeSite() {
   openId.value = null
   const { site: _drop, ...rest } = route.query
@@ -1059,6 +1109,43 @@ select.eem-st-input {
   border: 1px solid var(--eem-rule);
   padding: 0.75rem 1rem;
   border-radius: 3px;
+}
+.eem-st-lid {
+  border-left: 4px solid var(--eem-gold);
+  background: var(--eem-card);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  max-width: 60rem;
+}
+.eem-st-species {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.eem-st-sp {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  border: 1px solid var(--eem-rule);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--eem-ink);
+}
+.eem-st-sp span {
+  font-size: 0.75rem;
+  color: var(--eem-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+a.eem-st-sp:hover {
+  border-color: var(--eem-gold);
+  background: rgb(253 183 25 / 0.15);
+}
+a.eem-st-sp:focus-visible {
+  outline: 3px solid var(--eem-gold);
+  outline-offset: 2px;
 }
 .eem-st-specs li {
   display: flex;
