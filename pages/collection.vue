@@ -6,7 +6,26 @@
       :lede="`The Enns Entomology Museum houses ${info.holdings}. This page summarizes what has been digitized so far — it grows with every drawer.`"
     />
 
-    <section class="container mx-auto box-border px-4 py-14 grid lg:grid-cols-12 gap-12">
+    <!-- Jump to a part of the page -->
+    <nav
+      class="container mx-auto box-border px-4 pt-6 co-jump"
+      aria-label="On this page"
+    >
+      <span class="eem-muted text-sm">On this page:</span>
+      <button
+        v-for="j in JUMPS"
+        :key="j.id"
+        type="button"
+        @click="jump(j.id)"
+      >
+        {{ j.label }}
+      </button>
+    </nav>
+
+    <section
+      id="co-overview"
+      class="container mx-auto box-border px-4 py-14 grid lg:grid-cols-12 gap-12 scroll-mt-20"
+    >
       <!-- Orders & families -->
       <div class="lg:col-span-7">
         <p class="eem-kicker">By order</p>
@@ -130,13 +149,26 @@
     </section>
 
     <!-- Type specimens -->
-    <EemTypes />
+    <div
+      id="co-types"
+      class="scroll-mt-20"
+    >
+      <EemTypes />
+    </div>
 
     <!-- Digitization progress -->
-    <EemProgress />
+    <div
+      id="co-progress"
+      class="scroll-mt-20"
+    >
+      <EemProgress />
+    </div>
 
     <!-- Loans -->
-    <section class="border-t eem-rule">
+    <section
+      id="co-loans"
+      class="border-t eem-rule scroll-mt-20"
+    >
       <div class="container mx-auto box-border px-4 py-14">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -252,6 +284,15 @@ import { computed } from 'vue'
 import { useHead } from '@unhead/vue'
 import EemPageHead from './components/EemPageHead.vue'
 import info from './components/museumInfo.js'
+
+// "On this page" links (buttons, because the site uses #/ routes)
+const JUMPS = [
+  { id: 'co-overview', label: 'Orders, places, collectors & decades' },
+  { id: 'co-types', label: 'Type specimens' },
+  { id: 'co-progress', label: 'Digitization' },
+  { id: 'co-loans', label: 'Loans' }
+]
+const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 import EemLoanHistory from './components/EemLoanHistory.vue'
 import EemTypes from './components/EemTypes.vue'
 import EemProgress from './components/EemProgress.vue'
@@ -326,6 +367,21 @@ const sampleNote = computed(() => {
 </script>
 
 <style scoped>
+.co-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.co-jump button {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  border: 1px solid var(--eem-rule, rgba(128, 128, 128, 0.4));
+}
+.co-jump button:hover {
+  border-color: var(--eem-gold, #f1b82d);
+}
 .eem-loan-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

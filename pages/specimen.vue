@@ -180,7 +180,7 @@
                 <pre
                   v-for="l in labels"
                   :key="l.key"
-                  :class="['eem-paperlabel', l.color && `c-${l.color}`]"
+                  :class="['eem-paperlabel', l.color && `c-${l.color}`, l.border && `b-${l.border}`]"
                   :title="l.title"
                   >{{ l.text }}</pre
                 >
@@ -487,6 +487,7 @@ const coId = computed(() =>
 // ── Label transcriptions (TaxonWorks "buffered" fields) ──────────────────
 // A blank line separates physical labels. A first line like "[Red label]" or
 // "[Yellow label]" gives the paper colour; no bracket means a white label.
+// "[White label with red border]" (any colours) also draws the coloured border.
 const rawLabels = ref({})
 async function loadLabels() {
   rawLabels.value = {}
@@ -509,7 +510,7 @@ const LABEL_COLORS = {
   orange: 'orange', purple: 'purple', violet: 'purple', grey: 'grey', gray: 'grey',
   brown: 'brown', beige: 'beige', cream: 'beige', black: 'black', white: null
 }
-const LABEL_COLOR_RE = /^\[\s*([a-z]+)\s+label\s*\]\s*/i
+const LABEL_COLOR_RE = /^\[\s*([a-z]+)\s+label(?:\s+with\s+(?:an?\s+)?([a-z]+)\s+border)?\s*\]\s*/i
 const KIND = { event: 'Collecting event label', det: 'Determination label', other: 'Other label' }
 const labels = computed(() =>
   Object.entries(rawLabels.value).flatMap(([kind, text]) =>
@@ -520,11 +521,14 @@ const labels = computed(() =>
       .map((t, i) => {
         const m = t.match(LABEL_COLOR_RE)
         const color = m ? LABEL_COLORS[m[1].toLowerCase()] || null : null
+        const border = m && m[2] ? LABEL_COLORS[m[2].toLowerCase()] || 'black' : null
+        const look = m ? m[0].replace(/^\[\s*|\s*\]\s*$/g, '').toLowerCase() : ''
         return {
           key: `${kind}-${i}`,
           color, // null = white
-          title: color ? `${KIND[kind]} (${m[1].toLowerCase()})` : KIND[kind],
-          text: color ? t.slice(m[0].length) : t
+          border, // null = no coloured border
+          title: m ? `${KIND[kind]} (${look})` : KIND[kind],
+          text: m ? t.slice(m[0].length) : t
         }
       })
   )
@@ -1048,6 +1052,18 @@ useHead({
 .eem-paperlabel.c-grey { background: #e2e2de; border-color: #bdbdb6; color: #222; }
 .eem-paperlabel.c-brown { background: #dcc6aa; border-color: #b39874; color: #2e1d0b; }
 .eem-paperlabel.c-beige { background: #f1e6cc; border-color: #d6c59c; color: #2e2510; }
+/* "[White label with red border]" etc.: a printed coloured frame */
+.eem-paperlabel[class*='b-'] { border-width: 3px; }
+.eem-paperlabel.b-red { border-color: #c8281e; font-weight: 700; } /* red frame = type label */
+.eem-paperlabel.b-black { border-color: #1a1a1a; }
+.eem-paperlabel.b-blue { border-color: #2a5fa8; }
+.eem-paperlabel.b-green { border-color: #3c7d4e; }
+.eem-paperlabel.b-yellow { border-color: #d9b400; }
+.eem-paperlabel.b-orange { border-color: #d9822b; }
+.eem-paperlabel.b-purple { border-color: #6e4ba8; }
+.eem-paperlabel.b-pink { border-color: #d0558f; }
+.eem-paperlabel.b-brown, .eem-paperlabel.b-beige { border-color: #8a6a43; }
+.eem-paperlabel.b-grey { border-color: #777; }
 .eem-paperlabel.c-black { background: #1f1f1f; border-color: #000; color: #f4f1e8; }
 .eem-nophoto {
   display: flex;

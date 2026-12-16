@@ -133,6 +133,18 @@
         >
           Nothing matches.
         </p>
+        <div
+          v-else-if="matching.length > shown.length || (showAll && !filtering && matching.length > FIRST)"
+          class="mt-5 text-center"
+        >
+          <button
+            type="button"
+            class="eem-btn eem-btn-line"
+            @click="showAll = !showAll"
+          >
+            {{ showAll ? 'Show fewer' : `Show all ${fmt(matching.length)} names` }}
+          </button>
+        </div>
       </template>
     </div>
   </section>
@@ -153,6 +165,14 @@ const q = ref('')
 const kind = ref('')
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+// "Aphelocheirus kra Sites, 2006" → "<i>Aphelocheirus kra</i> Sites, 2006"
+const italicName = (s) => {
+  const m = s.match(/^([A-Z][a-z]+(?:\s+\([A-Z][a-z]+\))?(?:\s+[a-z-]+){0,2})(.*)$/)
+  return m ? `<i>${m[1]}</i>${m[2]}` : s
+}
+// Only the first cards are shown until the visitor asks for all (or searches / filters)
+const FIRST = 8
+const showAll = ref(false)
 const rank = (k) => {
   const i = ORDER.indexOf(k)
   return i < 0 ? ORDER.length : i
@@ -168,9 +188,13 @@ onMounted(async () => {
       const d = co.dwc || {}
       const tms = co.type_materials?.length ? co.type_materials : [{ type_type: d.typeStatus || 'type', object_tag: '' }]
       tms.forEach((tm) => {
-        const k = String(tm.type_type || d.typeStatus || 'type').toLowerCase()
-        // "holotype of <i>Aphelocheirus</i> … Sites, 2006" → the name part
-        const html = String(tm.object_tag || '').replace(/^\s*\S+\s+of\s+/i, '') || `<i>${d.scientificName || 'Unidentified'}</i>`
+        // "holotype of Aphelocheirus kra Sites, 2006" → kind "holotype", name "Aphelocheirus kra Sites, 2006"
+        const status = String(tm.type_type || d.typeStatus || 'type').split('|')[0].trim()
+        const k = status.split(/\s+/)[0].toLowerCase()
+        const ofName = status.replace(/^\S+\s+of\s+/i, '')
+        const html =
+          String(tm.object_tag || '').replace(/^\s*\S+\s+of\s+/i, '') ||
+          (ofName !== status ? italicName(ofName) : `<i>${d.scientificName || 'Unidentified'}</i>`)
         out.push({
           id: `${co.id}-${k}`,
           kind: cap(k),
@@ -220,7 +244,7 @@ const names = computed(() => {
     .sort((a, b) => a.name.localeCompare(b.name))
 })
 
-const shown = computed(() => {
+const matching = computed(() => {
   const term = q.value.trim().toLowerCase()
   return names.value.filter(
     (n) =>
@@ -228,6 +252,9 @@ const shown = computed(() => {
       (!term || `${n.name} ${n.order} ${n.family} ${n.where}`.toLowerCase().includes(term))
   )
 })
+
+const filtering = computed(() => !!(q.value.trim() || kind.value))
+const shown = computed(() => (showAll.value || filtering.value ? matching.value : matching.value.slice(0, FIRST)))
 
 function downloadCsv() {
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
