@@ -63,7 +63,7 @@ export const ORDER_NAMES = {
   Lepidoptera: 'Butterflies & moths',
   Hymenoptera: 'Bees, wasps & ants',
   Diptera: 'True flies',
-  Hemiptera: 'True bugs',
+  Hemiptera: 'Bugs, cicadas, aphids & kin',
   Orthoptera: 'Grasshoppers & crickets',
   Odonata: 'Dragonflies & damselflies',
   Ephemeroptera: 'Mayflies',
