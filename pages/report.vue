@@ -884,41 +884,40 @@ function goTo(id) {
 
 const printIt = () => window.print()
 
-// Print: the director's letter and the contents always share one page. When the page switches
-// to print layout, the spread is measured as printed and the letter's text is made a little
-// smaller, step by step, until the whole spread fits on the page (10 in high on Letter paper).
-// It never grows the text and never goes below a readable size.
+// Print: the director's letter and the contents always share one page. Just before printing,
+// the spread is laid out as on paper (7.5 in wide, print spacing: class rp-measure) and the
+// letter's text, then the contents list, are made a little smaller step by step until the
+// whole spread fits in 9.6 in (the page is 10 in high). The sizes stay set while printing.
 function fitOpening() {
   const open = document.querySelector('.rp-open.has-note')
   const body = open?.querySelector('.rp-letter-body')
   const list = open?.querySelector('.rp-clist')
   if (!open || !body) return
-  const printing = window.matchMedia?.('print').matches
-  const limit = 96 * (printing ? 9.9 : 9.6)
-  if (!printing) open.style.width = '7.5in'
   const letter = open.querySelector('.rp-letter')
   const contents = open.querySelector('.rp-contents')
-  // letter: font size and line height; contents: a compactness factor for the list
+  const limit = 96 * 9.6
+  open.classList.add('rp-measure')
+  open.style.width = '7.5in'
   let size = 0.86
   let lh = 1.5
   let k = 1
   const apply = () => {
     body.style.fontSize = `${size}rem`
     body.style.lineHeight = String(lh)
-    if (list) list.style.setProperty('--rp-fit', String(k))
+    list?.style.setProperty('--rp-fit', String(k))
   }
   apply()
   for (let i = 0; i < 40 && open.getBoundingClientRect().height > limit; i++) {
-    const hl = letter?.scrollHeight || 0
-    const hc = contents?.scrollHeight || 0
-    if (hc >= hl && k > 0.7) k = Math.round((k - 0.04) * 100) / 100
-    else if (size > 0.7) {
+    const letterTaller = (letter?.scrollHeight || 0) >= (contents?.scrollHeight || 0)
+    if (letterTaller && size > 0.7) {
       size = Math.round((size - 0.02) * 100) / 100
-      if (lh > 1.4) lh = Math.round((lh - 0.02) * 100) / 100
+      if (lh > 1.38) lh = Math.round((lh - 0.02) * 100) / 100
     } else if (k > 0.7) k = Math.round((k - 0.04) * 100) / 100
+    else if (size > 0.7) size = Math.round((size - 0.02) * 100) / 100
     else break
     apply()
   }
+  open.classList.remove('rp-measure')
   open.style.width = ''
   body.dataset.fit = `${size} / ${k}`
 }
@@ -930,18 +929,13 @@ function unfitOpening() {
   }
   document.querySelector('.rp-open.has-note .rp-clist')?.style.removeProperty('--rp-fit')
 }
-let printQuery = null
-const onPrintChange = (e) => (e.matches ? fitOpening() : unfitOpening())
 onMounted(() => {
   window.addEventListener('beforeprint', fitOpening)
   window.addEventListener('afterprint', unfitOpening)
-  printQuery = window.matchMedia?.('print') || null
-  printQuery?.addEventListener?.('change', onPrintChange)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('beforeprint', fitOpening)
   window.removeEventListener('afterprint', unfitOpening)
-  printQuery?.removeEventListener?.('change', onPrintChange)
 })
 
 const html = () => emailHtml({ issue: issue.value, data: { ...data.value, stories: stories.value }, note: note.value.trim(), siteUrl, info })
@@ -2428,6 +2422,32 @@ function downloadEmail() {
 </style>
 
 <style scoped>
+/* While measuring before print (see fitOpening): the spread uses the print spacing */
+.rp-open.rp-measure .rp-letter {
+  padding: 1.3rem 1.4rem 1.2rem 1.8rem;
+}
+.rp-open.rp-measure .rp-letter-body p + p {
+  margin-top: 0.55rem;
+}
+.rp-open.rp-measure .rp-letter-sign {
+  margin-top: 0.9rem;
+}
+.rp-open.rp-measure .rp-contents {
+  padding-top: 1rem;
+  padding-bottom: 0;
+}
+.rp-open.rp-measure .rp-citem {
+  grid-template-columns: 1.4rem 1fr;
+  gap: 0.5rem;
+  padding: calc(0.35rem * var(--rp-fit, 1)) 0;
+}
+.rp-open.rp-measure .rp-ctitle {
+  font-size: calc(0.82rem * (0.5 + 0.5 * var(--rp-fit, 1)));
+}
+.rp-open.rp-measure .rp-cnum {
+  font-size: 1.25rem;
+}
+
 /* Softer look across the whole issue: rounded cards, pills and bars (screen and print) */
 .rp-insect-kicker,
 .rp-card-link {
