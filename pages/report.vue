@@ -719,7 +719,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useHead } from '@unhead/vue'
 import info from './components/museumInfo.js'
 import LinkedInIcon from './components/LinkedInIcon.vue'
@@ -883,6 +883,66 @@ function goTo(id) {
 }
 
 const printIt = () => window.print()
+
+// Print: the director's letter and the contents always share one page. When the page switches
+// to print layout, the spread is measured as printed and the letter's text is made a little
+// smaller, step by step, until the whole spread fits on the page (10 in high on Letter paper).
+// It never grows the text and never goes below a readable size.
+function fitOpening() {
+  const open = document.querySelector('.rp-open.has-note')
+  const body = open?.querySelector('.rp-letter-body')
+  const list = open?.querySelector('.rp-clist')
+  if (!open || !body) return
+  const printing = window.matchMedia?.('print').matches
+  const limit = 96 * (printing ? 9.9 : 9.6)
+  if (!printing) open.style.width = '7.5in'
+  const letter = open.querySelector('.rp-letter')
+  const contents = open.querySelector('.rp-contents')
+  // letter: font size and line height; contents: a compactness factor for the list
+  let size = 0.86
+  let lh = 1.5
+  let k = 1
+  const apply = () => {
+    body.style.fontSize = `${size}rem`
+    body.style.lineHeight = String(lh)
+    if (list) list.style.setProperty('--rp-fit', String(k))
+  }
+  apply()
+  for (let i = 0; i < 40 && open.getBoundingClientRect().height > limit; i++) {
+    const hl = letter?.scrollHeight || 0
+    const hc = contents?.scrollHeight || 0
+    if (hc >= hl && k > 0.7) k = Math.round((k - 0.04) * 100) / 100
+    else if (size > 0.7) {
+      size = Math.round((size - 0.02) * 100) / 100
+      if (lh > 1.4) lh = Math.round((lh - 0.02) * 100) / 100
+    } else if (k > 0.7) k = Math.round((k - 0.04) * 100) / 100
+    else break
+    apply()
+  }
+  open.style.width = ''
+  body.dataset.fit = `${size} / ${k}`
+}
+function unfitOpening() {
+  const body = document.querySelector('.rp-open.has-note .rp-letter-body')
+  if (body) {
+    body.style.fontSize = ''
+    body.style.lineHeight = ''
+  }
+  document.querySelector('.rp-open.has-note .rp-clist')?.style.removeProperty('--rp-fit')
+}
+let printQuery = null
+const onPrintChange = (e) => (e.matches ? fitOpening() : unfitOpening())
+onMounted(() => {
+  window.addEventListener('beforeprint', fitOpening)
+  window.addEventListener('afterprint', unfitOpening)
+  printQuery = window.matchMedia?.('print') || null
+  printQuery?.addEventListener?.('change', onPrintChange)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeprint', fitOpening)
+  window.removeEventListener('afterprint', unfitOpening)
+  printQuery?.removeEventListener?.('change', onPrintChange)
+})
 
 const html = () => emailHtml({ issue: issue.value, data: { ...data.value, stories: stories.value }, note: note.value.trim(), siteUrl, info })
 
@@ -1065,23 +1125,28 @@ function downloadEmail() {
   flex-direction: column;
   align-items: flex-start;
 }
+/* fact file: a soft, rounded card (warm background, gold header) */
 .rp-facts-box {
   align-self: stretch;
   margin-top: 1rem;
-  border: 2px solid #000;
+  border: 1px solid #ecd9a8;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  background: #fffaf0;
+  box-shadow: 0 6px 18px -12px rgba(0, 0, 0, 0.25);
 }
 .rp-facts-head {
-  padding: 0.35rem 0.7rem;
-  background: #000;
-  color: #fdb719;
+  padding: 0.5rem 0.9rem;
+  background: #fdb719;
+  color: #000;
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 .rp-facts-box dl > div {
-  padding: 0.45rem 0.7rem;
-  border-top: 1px solid #e5e0d4;
+  padding: 0.5rem 0.9rem;
+  border-top: 1px solid #f1e6c8;
   font-size: 0.8rem;
   line-height: 1.35;
 }
@@ -1299,7 +1364,8 @@ function downloadEmail() {
 .rp-card-link {
   align-self: flex-start;
   margin-top: 0.8rem;
-  padding: 0.35rem 0.75rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
   background: #000;
   color: #fdb719;
   font-size: 0.78rem;
@@ -1823,6 +1889,7 @@ function downloadEmail() {
   .rp-letter,
   .rp-letter-sign img,
   .rp-card-link,
+  .rp-facts-box,
   .rp-facts-head,
   .rp-pull,
   .rp-news,
@@ -1862,7 +1929,9 @@ function downloadEmail() {
   /* the specimen photo fills the width of the page */
   .rp-insect-media img {
     width: 100%;
-    max-height: 4.8in;
+    height: auto;
+    max-height: 6in;
+    object-fit: cover;
   }
   /* page 1: only the masthead and the photo; the name, fact file and story
      start together on page 2 and stay in one piece */
@@ -1938,6 +2007,10 @@ function downloadEmail() {
   .rp-open.has-note .rp-clist {
     grid-template-columns: 1fr;
   }
+  /* the letter and the contents are one page: never split */
+  .rp-open.has-note {
+    break-inside: avoid;
+  }
   /* the letter and its signature stay on page 2 */
   .rp-letter {
     padding: 1.3rem 1.4rem 1.2rem 1.8rem;
@@ -1954,7 +2027,13 @@ function downloadEmail() {
     margin-top: 0.9rem;
   }
   .rp-open.has-note .rp-citem {
-    padding: 0.35rem 0;
+    padding: calc(0.35rem * var(--rp-fit, 1)) 0;
+  }
+  .rp-open.has-note .rp-ctitle {
+    font-size: calc(0.82rem * (0.5 + 0.5 * var(--rp-fit, 1)));
+  }
+  .rp-open.has-note .rp-ckicker {
+    font-size: calc(0.6rem * (0.6 + 0.4 * var(--rp-fit, 1)));
   }
   /* news in print: a list, small square photo on the left, 6-7 stories per page */
   .rp-news {
@@ -2344,6 +2423,71 @@ function downloadEmail() {
 @media print {
   .rp-network {
     break-inside: avoid;
+  }
+}
+</style>
+
+<style scoped>
+/* Softer look across the whole issue: rounded cards, pills and bars (screen and print) */
+.rp-insect-kicker,
+.rp-card-link {
+  border-radius: 999px;
+}
+.rp-insect-kicker {
+  padding: 0.25rem 0.75rem;
+}
+.rp-letter,
+.rp-oldest,
+.rp-hint,
+.rp-note,
+.rp-back {
+  border-radius: 1rem;
+}
+.rp-letter-list li::before {
+  border-radius: 999px;
+}
+.rp-card {
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.rp-news {
+  border-radius: 1rem;
+}
+.rp-stats,
+.rp-facts {
+  border: 1px solid #e5e0d4;
+  border-top: 4px solid #000;
+  border-radius: 0.9rem;
+  overflow: hidden;
+}
+.rp-stats > div:last-child,
+.rp-facts li:last-child {
+  border-right: 0;
+}
+.rp-facts li:first-child {
+  border-left: 0;
+}
+.rp-q-bar,
+.rp-q-bar span,
+.rp-obar,
+.rp-obar span,
+.rp-dec-bar span {
+  border-radius: 999px;
+}
+.rp-pull {
+  border-radius: 0 0.6rem 0.6rem 0;
+}
+@media print {
+  /* news in print is a list: no rounded frame around it */
+  .rp-news {
+    border-radius: 0;
+  }
+  .rp-news .rp-card {
+    border-radius: 0;
+    overflow: visible;
+  }
+  .rp-news .rp-card-img img {
+    border-radius: 0.6rem;
   }
 }
 </style>
